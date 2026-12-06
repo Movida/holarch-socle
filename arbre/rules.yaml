@@ -58,3 +58,10 @@
   deprecated: { by: human:auteur, at: 2026-11-02, why: "déjà portée par arbre/idees.md (son en-tête dit la consigne ; 46 idées au 2026-11-02), le manifeste, la ligne du CLAUDE.md et la reprise ; pas redite depuis le 2026-10-08. Choix cliquable du 2026-11-02 : « Écarter »" }
   source: harvest
   harvest: { at: 2026-10-26, sessions: 3, projects: [ holarch-socle ], first: 2026-10-07, last: 2026-10-08, refs: [ 91bb143f-363a-4d4c-814b-acdc5fa308bc, c3ba8dd3-e10e-45d3-bd02-09343f030c04, d5c73397-ada8-5ebf-9020-3539ab41f237 ] }
+- id: lancer-les-commandes-en-manuel
+  statement: Quand l'auteur est en mode manuel ou absent, lancer soi-même les commandes nécessaires au lieu de les lui laisser.
+  why: Les commandes bloquées par le mode automatique ou l'éloignement de l'auteur ralentissent le travail, et il préfère les déléguer.
+  level: reminder
+  status: draft
+  source: harvest
+  harvest: { at: 2026-11-09, sessions: 8, projects: [ holarch-socle ], first: 2026-10-10, last: 2026-10-14, refs: [ 78f38c68-0310-4f5a-9a60-041f1e8310ae, 8925f43b-b9bc-4fd9-9ed5-2d2b4be9ad09, a4606f41-54f4-5975-aceb-f0a3c7039c1a, ab51db3a-29b7-4ffc-8064-1673977b7181, d0603344-0b2d-53ca-a41c-4a46c668a8e0, df687d89-317f-4864-8952-8d3d24304c2b, e6275ce5-0b62-46f9-9a62-d93d29cc4343, ed4f2ddd-0d8d-4e2c-bdd3-7c95eac6236f ] }
