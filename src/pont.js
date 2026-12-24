@@ -58,7 +58,7 @@ export function creerPont({ url, cle, ecrire, fetchImpl = fetch, attendus = [], 
   const entetes = (initialisation = false) => ({ 'content-type': 'application/json', accept: 'application/json, text/event-stream',
     ...(cle && { authorization: `Bearer ${cle}` }), ...(session && { 'mcp-session-id': session }), ...(version && !initialisation && { 'mcp-protocol-version': version }) });
   const poster = (msg) => fetchImpl(url, { method: 'POST', headers: entetes(msg.method === 'initialize'), body: JSON.stringify(msg) });
-  const sessionPerdue = async (r) => session && (r.status === 404 || (r.status === 400 && /session/i.test(await r.clone().text())));
+  const sessionPerdue = async (r, envoyee) => envoyee && (r.status === 404 || (r.status === 400 && /session/i.test(await r.clone().text())));
 
   // Rejoue l'initialisation du client sous un identifiant à nous ; sa réponse ne remonte pas au client. Une session perdue
   // veut dire une passerelle relancée, dont les serveurs ont pu changer (un serveur absent au premier `tools/list` du client,
@@ -74,6 +74,8 @@ export function creerPont({ url, cle, ecrire, fetchImpl = fetch, attendus = [], 
     for (const liste of ['tools', 'prompts', 'resources']) ecrire({ jsonrpc: '2.0', method: `notifications/${liste}/list_changed` });
   }
   const reprendre = (motif = 'session expirée côté hub') => (reprise ||= reinitialiser(motif).finally(() => { reprise = null; }));
+  // Un envoi concurrent a pu déjà rouvrir la session perdue : on n'en ouvre alors pas une autre.
+  const apresPerte = (envoyee) => (reprise || !session || session === envoyee ? reprendre() : null);
 
   // Une liste d'outils lue sur la session en cours : serveurs présents, et mémoire mise à jour de ceux qui y figurent.
   function noterListe(messages) {
@@ -92,8 +94,9 @@ export function creerPont({ url, cle, ecrire, fetchImpl = fetch, attendus = [], 
 
   async function lireListe() {
     const demander = () => poster({ jsonrpc: '2.0', id: `holarch-pont-outils-${Date.now()}`, method: 'tools/list' });
+    const envoyee = session;
     let r = await demander();
-    if (await sessionPerdue(r)) { await reprendre(); r = await demander(); }
+    if (await sessionPerdue(r, envoyee)) { await apresPerte(envoyee); r = await demander(); }
     const texte = await r.text();
     if (r.ok) noterListe(messagesDe(r.headers.get('content-type') || '', texte));
   }
@@ -167,9 +170,10 @@ export function creerPont({ url, cle, ecrire, fetchImpl = fetch, attendus = [], 
       }
     }
     const envoi = horloge();
+    const envoyee = session;
     let r = await poster(msg);
-    if (await sessionPerdue(r) && init && msg.method !== 'initialize') {
-      await reprendre();
+    if (await sessionPerdue(r, envoyee) && init && msg.method !== 'initialize') {
+      await apresPerte(envoyee);
       r = await poster(msg);
     }
     if (msg.method === 'initialize') session = r.headers.get('mcp-session-id') || session;

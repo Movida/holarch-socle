@@ -105,13 +105,14 @@ export function genererConteneur({ nom, config = {} }) {
   if (GPU.get(gpu) !== null) propres.hostRequirements = { ...(objet(propres.hostRequirements) ? propres.hostRequirements : {}), gpu: GPU.get(gpu) };
   const conteneur = { name: socle.name, ...propres };
   for (const k of SOCLE) {
-    const v = Array.isArray(socle[k]) ? [...(d[k] || []), ...socle[k]] : objet(socle[k]) ? { ...d[k], ...socle[k] } : socle[k];
+    // Sans part du socle (onCreateCommand quand remoteUser est root), celle des couches reste.
+    const v = socle[k] === undefined ? d[k] : Array.isArray(socle[k]) ? [...(d[k] || []), ...socle[k]] : objet(socle[k]) ? { ...d[k], ...socle[k] } : socle[k];
     if (v !== undefined) conteneur[k] = v;
   }
 
   const commentaires = { ...COMMENTAIRES, ...COMMENTAIRES[connexion] };
   const corps = JSON.stringify(conteneur, null, 2).split('\n')
-    .flatMap((l) => { const k = l.match(/^ {2}"(\w+)":/)?.[1]; return k && SOCLE.includes(k) && typeof commentaires[k] === 'string' ? [...commenter(commentaires[k], '  '), l] : [l]; });
+    .flatMap((l) => { const k = l.match(/^ {2}"(\w+)":/)?.[1]; return k && SOCLE.includes(k) && socle[k] !== undefined && typeof commentaires[k] === 'string' ? [...commenter(commentaires[k], '  '), l] : [l]; });
   const entete = [MARQUE, ...commenter(`Source : la clé conteneur de la configuration effective du projet (profil, contexte, types, racine de son arbre), où se disent les raisons de ses réglages ; \`holarch projet creer ${nom}\` réécrit ce fichier.`)];
   return { texte: `${[...entete, ...corps].join('\n')}\n`, conteneur };
 }

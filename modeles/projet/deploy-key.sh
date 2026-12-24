@@ -42,8 +42,9 @@ chmod 600 "$cle"
 chmod 644 "$cle.pub"
 
 touch "$SSH_DIR/known_hosts"
-ssh-keyscan -t ed25519 github.com >> "$SSH_DIR/known_hosts" 2>/dev/null
-sort -u -o "$SSH_DIR/known_hosts" "$SSH_DIR/known_hosts"
+# Clé publiée par GitHub, figée ici : la demander au réseau (ssh-keyscan) accepterait celle d'un intercepteur.
+cle_github="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+sed '/^github\.com ssh-ed25519 /d' "$SSH_DIR/known_hosts" | sort -u -o "$SSH_DIR/known_hosts" - <(echo "$cle_github")
 chmod 644 "$SSH_DIR/known_hosts"
 
 # La clé de déploiement seule, jamais l'agent : VS Code transmet celui de l'hôte au conteneur (SSH_AUTH_SOCK), et la clé
