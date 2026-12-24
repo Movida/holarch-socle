@@ -55,7 +55,9 @@ export function creerServeur(socle) {
   };
   return http.createServer(async (req, res) => {
     if (!admis(req)) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('refusé : hôte ou origine non locale'); }
-    const u = new URL(req.url, 'http://local');
+    // `//` et consorts font lever `new URL` : sans ce garde, le rejet non traité arrête le processus.
+    let u;
+    try { u = new URL(req.url, 'http://local'); } catch { res.writeHead(400); return res.end('URL invalide'); }
     const route = routes[`${req.method} ${u.pathname}`];
     try {
       if (route) {
