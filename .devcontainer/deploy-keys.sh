@@ -36,7 +36,8 @@ for cible in "$@"; do
     if [[ "$cible" == */* ]] && ! git config --get "remote.$cible.url" >/dev/null 2>&1; then
         depot_brut="$cible"
     else
-        depot_brut="$(git config --get "remote.$cible.url")"
+        # Remote inconnu : valeur vide, que la validation plus bas signale (sinon set -e quitte en silence).
+        depot_brut="$(git config --get "remote.$cible.url" || true)"
     fi
     depot="$(echo "$depot_brut" | sed -E \
         -e 's#^git@github\.com:##' -e 's#^ssh://git@github\.com/##' \
