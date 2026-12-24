@@ -22,9 +22,15 @@ if [[ "$cible" == */* ]] && ! git remote get-url "$cible" >/dev/null 2>&1; then
 else
     depot_brut="$(git remote get-url "$cible")"
 fi
+# Une adresse https peut porter un jeton (« https://<jeton>@github.com/… ») : seul owner/repo en sort. Une forme inconnue
+# est refusée sans être recopiée : le jeton finirait au terminal, et dans le commentaire de la clé publique.
 depot="$(echo "$depot_brut" | sed -E \
     -e 's#^git@github\.com:##' -e 's#^ssh://git@github\.com/##' \
-    -e 's#^https://github\.com/##' -e 's#\.git$##' -e 's#/+$##')"
+    -e 's#^https://([^/]*@)?github\.com/##' -e 's#/+$##' -e 's#\.git$##')"
+if ! [[ "$depot" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    echo "La cible donnée (ou l'adresse de son remote) n'est pas un dépôt GitHub reconnu : owner/repo, ou un remote sur github.com en ssh ou en https." >&2
+    exit 1
+fi
 
 mkdir -p "$SSH_DIR"
 chmod 700 "$SSH_DIR"
@@ -53,6 +59,6 @@ else
   $(cat "$cle.pub")
 
   Cocher « Allow write access » si ce conteneur doit pousser sur ce dépôt.
-  Puis relancer : .devcontainer/deploy-key.sh $cible
+  Puis relancer : .devcontainer/deploy-key.sh $depot
 EOF
 fi

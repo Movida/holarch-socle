@@ -923,6 +923,38 @@ test('contexte : une session arrêtée en route (appel d’outil sans résultat)
   assert.match(ligne, /question restée sans réponse : « Comment régler l’autonomie des sessions \? »/); assert.match(ligne, /pendant Bash \(Lancer les tests\)/);
   assert.doesNotMatch(resume(s, d), /arrêtée/, 'sans transcription : rien');
 });
+// Revue de code du 2026-12-24 (PR 4) : une session parallèle qui attend son outil passait pour « arrêtée en route », et
+// sa marque taisait ensuite la vraie coupure. Écrite il y a moins de dix minutes, elle se dit au conditionnel, sans marque.
+test('contexte : un appel sans résultat tout récent se dit au conditionnel et ne se marque pas ; il se rejuge ensuite', () => {
+  const r = tmp(); fs.mkdirSync(path.join(r, 'depot')); const { d, g } = depotGit(path.join(r, 'depot'));
+  ecrire(path.join(d, 'arbre', 'index.md'), '---\ntype: guideline\nid: depot\ntitle: Dépôt fictif\nstatus: draft\n---\n'); g('add', '.'); g('commit', '-qm', 'x');
+  const accueil = tmp(); const s = new Socle({ site: 'local', donnees: accueil, accueil, web: {}, tarifs: {}, inventaire: {}, import: {} });
+  s.catalogue.remplacer([...inventaireArbre({}, { depots: [d], projetDe: () => ({ id: 'holarch:project:depot' }) }), { id: 'holarch:project:depot', kind: 'project', name: 'depot', status: 'active', location: d, provenance: { source: 't' } }]);
+  s.indexer();
+  const dossier = tmp(); const min = 60e3; const T = Date.parse('2026-12-24T10:00:00Z');
+  const session = (nom, date, description) => {
+    const f = path.join(dossier, `${nom}.jsonl`);
+    ecrire(f, JSON.stringify({ type: 'assistant', timestamp: new Date(date).toISOString(), message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'Bash', input: { command: 'x', description } }] } }) + '\n');
+    fs.utimesSync(f, date / 1000, date / 1000); return f;
+  };
+  const parallele = session('parallele', T, 'Lancer les tests'); const courante = session('courante', T, 'moi');
+  const coupees = (maintenant) => sessionsCoupees(courante, { maintenant }).map((c) => [path.basename(c.fichier), c.recente]);
+  assert.deepEqual(coupees(T + 2 * min), [['parallele.jsonl', true]]);
+  assert.deepEqual(coupees(T + 60 * min), [['parallele.jsonl', false]]);
+  const marques = path.join(accueil, 'reprise-coupures.json');
+  const reprise = (maintenant) => resume(s, d, { transcription: courante, maintenant });
+  const tot = reprise(T + 2 * min);
+  assert.match(tot, /\nSession\(s\) peut-être encore active\(s\), ou arrêtée\(s\) à l’instant : .*pendant Bash \(Lancer les tests\)\. Vérifier avant de reprendre leur travail\.\n/);
+  assert.doesNotMatch(tot, /arrêtée\(s\) en route/);
+  assert.ok(!fs.existsSync(marques), 'rien n’est marqué');
+  assert.match(reprise(T + 60 * min), /arrêtée\(s\) en route \(24 h\) : .*Lancer les tests/, 'toujours sans résultat : coupure ferme');
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(marques, 'utf8'))), [parallele]);
+  assert.doesNotMatch(reprise(T + 61 * min), /Lancer les tests/, 'dite une fois');
+  // Une récente ne prend pas la place d'une coupure ferme : les deux se disent, seule la ferme est marquée.
+  session('ferme', T + 30 * min, 'Construire'); session('neuve', T + 88 * min, 'Déployer');
+  const deux = reprise(T + 90 * min);
+  assert.match(deux, /en route \(24 h\) : [^\n]*Construire/); assert.match(deux, /encore active[^\n]*Déployer/); assert.doesNotMatch(deux, /en route[^\n]*Déployer/);
+});
 // R5 (famille Gardes muettes, choix de l'auteur du 2026-10-13) : une coupure passait pour annoncée dès qu'une autre session
 // du dossier s'était ouverte après elle, sans preuve qu'elle l'avait reçue (crochet en échec, session ouverte hors du
 // projet). La reprise qui la dit écrit une marque durable ; seule cette marque l'écarte ensuite.
@@ -934,7 +966,9 @@ test('R5 : une session coupée n’est annoncée qu’une fois, par la marque é
   s.indexer();
   const dossier = tmp(); const maintenant = Date.parse('2026-10-08T18:40:00Z');
   const msg = (type, content, timestamp) => JSON.stringify({ type, timestamp, message: { role: type, content } });
-  const session = (nom, lignes) => { const f = path.join(dossier, `${nom}.jsonl`); ecrire(f, lignes.join('\n') + '\n'); return f; };
+  // Chaque transcription est écrite, comme en vrai, à la date de son dernier message.
+  const dater = (f, lignes) => { const t = Date.parse(JSON.parse(lignes.at(-1)).timestamp) / 1000; fs.utimesSync(f, t, t); return f; };
+  const session = (nom, lignes) => { const f = path.join(dossier, `${nom}.jsonl`); ecrire(f, lignes.join('\n') + '\n'); return dater(f, lignes); };
   const question = (q, t) => msg('assistant', [{ type: 'tool_use', id: 't', name: 'AskUserQuestion', input: { questions: [{ question: q }] } }], t);
   const matin = session('matin', [msg('user', 'Règle l’autonomie.', '2026-10-08T10:19:00Z'), question('Autonomie ?', '2026-10-08T10:20:00Z')]);
   // Ouverte après la coupure du matin, sans l'avoir reçue (aucune reprise ne l'a dite) : elle ne l'écarte pas.
@@ -949,7 +983,8 @@ test('R5 : une session coupée n’est annoncée qu’une fois, par la marque é
   assert.deepEqual(dites(), [], 'annoncée une fois : la marque l’écarte');
   assert.deepEqual(sessionsCoupees(courante, { maintenant }).map((c) => c.question), ['Autonomie ?'], 'sans marque, elle reste à dire');
   // La même session reprise puis coupée de nouveau : une coupure nouvelle, annoncée.
-  fs.appendFileSync(matin, [msg('user', 'Suite.', '2026-10-08T15:00:00Z'), question('Midi ?', '2026-10-08T15:01:00Z')].join('\n') + '\n');
+  const suite = [msg('user', 'Suite.', '2026-10-08T15:00:00Z'), question('Midi ?', '2026-10-08T15:01:00Z')];
+  fs.appendFileSync(matin, suite.join('\n') + '\n'); dater(matin, suite);
   assert.deepEqual(dites(), ['« Midi ? »']);
   // Trois coupures dites au plus : la quatrième, non dite, n'est pas marquée et vient à la reprise suivante.
   for (const h of [14, 15, 16, 17]) session(`q${h}`, [question(`${h} h ?`, `2026-10-08T${h}:30:00Z`)]);

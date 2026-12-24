@@ -1,5 +1,17 @@
 # Journal de l'arbre
 
+## 2026-12-24
+
+* **Revue de code, les six défauts restants** (session cloud, sans le poste ; suite de la PR 4, dont la PR 5 reprend les
+  premiers). Chacun reproduit par un essai rouge, puis corrigé : jeton d'une adresse https recopié par `deploy-key.sh` ;
+  session parallèle dite « arrêtée en route » (moins de dix minutes : au conditionnel, sans marque) ; filtres de la page
+  Journal appliqués après la coupe à 300 (désormais dans la requête) ; mot d'un secret entre guillemets pris pour le
+  programme d'une commande (`programmeDe` lit les guillemets, null dans le doute) ; journal de passerelle vidé sur place
+  puis regrossi (empreinte de ce qui précède la position) ; doublons entre processus (l'écriture du journal prend
+  `prendreVerrou` et relit les ajouts des autres). **Constats** : les événements `tool.failed` déjà écrits peuvent porter
+  un tel mot dans `programme` ; les projets déjà créés gardent leur ancienne copie de `deploy-key.sh` ;
+  `.devcontainer/deploy-keys.sh` recopie aussi une adresse non reconnue. Copie de service non reposée (geste du poste).
+
 ## 2026-11-03
 
 * **Capsule des sauvegardes, retour d'essai** (poste, dépôt de la capsule, sur un retour d'essai rédigé dans un fil
