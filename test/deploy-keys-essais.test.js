@@ -39,7 +39,7 @@ test('deploy-keys du socle : un nom de remote inconnu est signalé, et les cible
   assert.ok(fs.existsSync(path.join(r, 'maison', '.ssh', 'deploy_o-autre')), 'la cible o/autre est traitée');
 });
 
-for (const [nom, script] of [['des projets', PROJET]]) {
+for (const [nom, script] of [['du socle', SOCLE], ['des projets', PROJET]]) {
   test(`deploy-key ${nom} : seule la clé d'hôte publiée par GitHub entre dans known_hosts, jamais celle du réseau`, () => {
     const r = tmp(); const ssh = path.join(r, 'maison', '.ssh'); fs.mkdirSync(ssh, { recursive: true });
     const kh = path.join(ssh, 'known_hosts');

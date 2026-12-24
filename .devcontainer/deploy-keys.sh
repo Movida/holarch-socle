@@ -25,8 +25,10 @@ if [ "$(stat -c %u "$SSH_DIR")" != "$(id -u)" ]; then
 fi
 chmod 700 "$SSH_DIR"
 touch "$SSH_DIR/known_hosts"
-ssh-keyscan -t ed25519 github.com >> "$SSH_DIR/known_hosts" 2>/dev/null
-sort -u -o "$SSH_DIR/known_hosts" "$SSH_DIR/known_hosts"
+# Clé publiée par GitHub, figée ici comme dans modeles/projet/deploy-key.sh : la demander au réseau (ssh-keyscan)
+# accepterait celle d'un intercepteur.
+cle_github="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+sed '/^github\.com ssh-ed25519 /d' "$SSH_DIR/known_hosts" | sort -u -o "$SSH_DIR/known_hosts" - <(echo "$cle_github")
 chmod 644 "$SSH_DIR/known_hosts"
 
 for cible in "$@"; do
