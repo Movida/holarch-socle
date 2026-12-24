@@ -19,6 +19,7 @@ import inventaireDocker from '../src/inventaire/docker.js';
 import inventaireClaudeDesktop, { emplacementParDefaut, WSL } from '../src/inventaire/claude-desktop.js';
 import { SourceAbsente } from '../src/inventaire/source.js';
 
+import { stat } from '../src/commun.js';
 import { tmp } from './temporaire.js';
 const ecrire = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
 const vieillir = (f) => { const t = new Date(Date.now() - 3600e3); fs.utimesSync(f, t, t); };
@@ -60,6 +61,53 @@ test('journal : ajout seul, idempotent, refuse l’invalide', () => {
   assert.equal(j.ajouter([{ ...ev({ data: { a: 1 } }), kind: 'invalide' }]).refuses.length, 1);
   assert.equal([...j.lire()].length, 1);
   assert.equal([...new Journal(j.racine.replace(/\/journal$/, ''), 'local').lire()][0].site, 'local');
+});
+
+// Revue de code du 2026-12-24 (PR 4) : chaque processus lisait les identifiants du journal une fois, à sa première
+// écriture ; ce qu'un autre ajoutait ensuite lui restait inconnu, et le même événement s'écrivait deux fois.
+test('journal : un événement écrit par un autre processus après la première lecture n’est pas réécrit', () => {
+  const donnees = tmp(); const a = new Journal(donnees, 'local'); const b = new Journal(donnees, 'local');
+  const e = (n) => ev({ id: ulid(Date.parse('2026-10-01T10:00:00Z') + n, `c${n}`) });
+  a.ajouter([e(0)]); b.ajouter([e(1)]); // les deux ont lu le journal
+  a.ajouter([e(2)]);
+  assert.deepEqual([b.ajouter([e(2), e(3)]).ignores, a.ajouter([e(3)]).ignores], [1, 1]);
+  assert.equal([...a.lire()].length, 4);
+  // Un fichier de mois né entre-temps, et un même événement deux fois dans le même appel.
+  const nov = { ...ev({ id: ulid(Date.parse('2026-11-01T10:00:00Z'), 'nov') }), at: '2026-11-01T10:00:00Z' };
+  assert.equal(a.ajouter([nov, nov]).ajoutes, 1); assert.equal(b.ajouter([nov]).ignores, 1);
+});
+
+test('journal : des processus simultanés qui écrivent les mêmes événements ne les écrivent qu’une fois', async () => {
+  const { spawn } = await import('node:child_process');
+  const donnees = tmp(); const n = 40;
+  const code = `import { Journal } from ${JSON.stringify(new URL('../src/stockage/journal.js', import.meta.url).href)};
+    import { ulid } from ${JSON.stringify(new URL('../src/ulid.js', import.meta.url).href)};
+    const j = new Journal(${JSON.stringify(donnees)}, 'local'); const T = Date.parse('2026-10-01T10:00:00Z');
+    j.ajouter([{ id: ulid(T - 1, String(process.pid)), at: '2026-10-01T09:59:59Z', kind: 'session.started', actor: 'system:test', classification: 'internal', data: {} }]);
+    while (Date.now() < +process.argv[1]) ; // départ commun, chacun ayant lu le journal
+    for (let k = 0; k < ${n}; k++) j.ajouter([{ id: ulid(T + k, 'commun' + k), at: '2026-10-01T10:00:00Z', kind: 'session.started', actor: 'system:test', classification: 'internal', data: {} }]);`;
+  const depart = Date.now() + 1500;
+  const res = await Promise.all([1, 2, 3, 4].map(() => new Promise((fin) => {
+    const p = spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e', code, String(depart)], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = ''; p.stderr.on('data', (b) => { err += b; }); p.on('close', (c) => fin({ c, err }));
+  })));
+  for (const r of res) assert.equal(r.c, 0, r.err.slice(0, 500));
+  const ids = [...new Journal(donnees, 'local').lire()].map((e) => e.id);
+  assert.equal(new Set(ids).size, n + 4); assert.equal(ids.length, n + 4, 'aucun doublon');
+  assert.ok(!fs.existsSync(path.join(donnees, 'journal.verrou')), 'verrou rendu');
+});
+
+test('journal : le verrou d’un processus mort se reprend ; celui d’un vivant borne l’attente, et l’événement non écrit peut se redire', () => {
+  const donnees = tmp(); const verrou = path.join(donnees, 'journal.verrou'); const j = new Journal(donnees, 'local', { attente: 150 });
+  ecrire(verrou, JSON.stringify({ pid: process.pid, debut: '0', at: '2026-10-01T10:00:00Z' })); // même numéro, autre processus
+  assert.equal(j.ajouter([ev()]).ajoutes, 1); assert.ok(!fs.existsSync(verrou));
+  const tenu = JSON.stringify({ pid: process.pid, debut: stat(process.pid)?.debut ?? null, at: '2026-10-01T10:00:00Z' });
+  ecrire(verrou, tenu); const autre = ev({ id: ulid(Date.parse('2026-10-01T11:00:00Z'), 'autre') });
+  assert.throws(() => j.ajouter([autre]), new RegExp(`journal tenu par le processus ${process.pid}.*rien n’est écrit`));
+  assert.equal(fs.readFileSync(verrou, 'utf8'), tenu, 'le verrou d’un autre reste');
+  assert.equal([...j.lire()].length, 1);
+  assert.deepEqual([j.ajouter([]).ajoutes, j.ajouter([{ ...autre, kind: 'invalide' }]).refuses.length], [0, 1], 'rien à écrire : pas d’attente');
+  fs.rmSync(verrou); assert.equal(j.ajouter([autre]).ajoutes, 1);
 });
 
 test('catalogue : instantané par site, apparitions et disparitions', () => {
