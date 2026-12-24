@@ -627,6 +627,35 @@ test('import de la passerelle : appels d’outil au format JSON réel, reprise i
   assert.deepEqual([...j2.lire()].filter((e) => e.kind === 'tool.called').map((e) => e.data.serveur), ['autre']);
 });
 
+// Revue de code du 2026-12-24 (PR 4) : même fichier (même inode), vidé sur place puis regrossi au-delà de la position
+// lue ; la reprise sautait tout ce qui précède cette position, sans le dire.
+test('import de la passerelle : un journal vidé sur place puis regrossi se relit depuis le début, et le fichier se referme toujours', async () => {
+  const { default: importerPasserelle } = await import('../src/import/agentgateway.js');
+  const ligne = (t, outil = 'echo') => `${JSON.stringify({ level: 'info', time: t, 'http.status': 200, 'mcp.method.name': 'tools/call', 'mcp.target': 'demo', 'gen_ai.tool.name': outil, 'mcp.session.id': 'sess-1', duration: '6ms' })}\n`;
+  const donnees = tmp(); const f = path.join(tmp(), 'passerelle.jsonl'); const journal = new Journal(donnees, 'local');
+  const importer = (j = journal) => importerPasserelle({ fichier: f, nom: 'hub' }, { journal: j, donnees });
+  fs.writeFileSync(f, ligne('2026-10-01T10:00:00Z') + ligne('2026-10-01T10:00:01Z'));
+  assert.equal(importer().ajoutes, 2);
+  const ino = fs.statSync(f).ino;
+  fs.truncateSync(f, 0); for (const s of ['00', '01', '02', '03']) fs.appendFileSync(f, ligne(`2026-10-01T11:00:${s}Z`));
+  assert.equal(fs.statSync(f).ino, ino);
+  assert.equal(importer().ajoutes, 4, 'les quatre appels d’après la troncature');
+  fs.appendFileSync(f, ligne('2026-10-01T11:00:04Z'));
+  const r = importer(); assert.deepEqual([r.ajoutes, r.ignores], [1, 0], 'grandi normalement : la suite seulement');
+  // Un état écrit avant l'empreinte : la position vaut encore, et l'empreinte s'ajoute.
+  const etatF = path.join(donnees, 'import', 'agentgateway.json'); const etat = JSON.parse(fs.readFileSync(etatF, 'utf8'));
+  assert.match(etat[f].empreinte, /^[0-9a-f]{16}$/); delete etat[f].empreinte; fs.writeFileSync(etatF, JSON.stringify(etat));
+  fs.appendFileSync(f, ligne('2026-10-01T11:00:05Z'));
+  const r2 = importer(); assert.deepEqual([r2.ajoutes, r2.ignores], [1, 0]);
+  assert.match(JSON.parse(fs.readFileSync(etatF, 'utf8'))[f].empreinte, /^[0-9a-f]{16}$/);
+  // Le journal en échec : l'erreur passe, l'état n'avance pas, aucun descripteur ne reste ouvert.
+  fs.appendFileSync(f, ligne('2026-10-01T11:00:06Z'));
+  const ouverts = () => fs.readdirSync('/proc/self/fd').filter((n) => { try { return fs.readlinkSync(`/proc/self/fd/${n}`) === f; } catch { return false; } }).length;
+  assert.throws(() => importer({ ajouter() { throw new Error('disque plein'); } }), /disque plein/);
+  if (fs.existsSync('/proc/self/fd')) assert.equal(ouverts(), 0);
+  assert.equal(importer().ajoutes, 1);
+});
+
 test('index : plusieurs processus le reconstruisent ensemble sans échouer (un serveur MCP par session d’un hub)', async () => {
   const { spawn } = await import('node:child_process');
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'holarch-index-'));
