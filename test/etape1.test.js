@@ -578,6 +578,29 @@ test('serveur web : refuse le DNS rebinding et les écritures venues d’un autr
   } finally { srv.close(); }
 });
 
+// Revue de code du 2026-12-24 (PR 4) : la commande se coupait aux espaces sans lire les guillemets ; un mot d'un secret
+// entre guillemets passait pour le programme et entrait au journal.
+test('programme d’une commande : ni un mot entre guillemets ni une affectation coupée ne passent pour lui', async () => {
+  const { programmeDe } = await import('../src/import/claude-code-transcriptions.js');
+  for (const [commande, attendu] of [
+    // Ce qui fuyait : un mot de la valeur.
+    ['PHRASE="alpha bravo charlie" npm run x', 'npm'], ["PHRASE='alpha bravo charlie' npm run x", 'npm'], ['PHRASE="alpha; bravo charlie" node x.js', 'node'],
+    ['PHRASE=alpha\\ bravo node x.js', 'node'], ['PHRASE="alpha \\" bravo charlie" node x.js', 'node'], ['PHRASE="alpha\nbravo charlie"\nnode x.js', 'node'],
+    ['cd "/ws/a; bravo charlie" && node x.js', 'node'],
+    // Ce qui ne se lit pas sûrement : rien.
+    ['PHRASE="alpha bravo charlie', null], ['x"alpha bravo', null], ["PHRASE='alpha bravo", null], ['PHRASE=(alpha bravo charlie) node x', null], ["PHRASE=$'alpha\\'bravo charlie d\\'' node x", null],
+    ['PHRASE="${X:-"alpha bravo charlie"}" node x', null], ['PHRASE=$(echo "alpha bravo charlie" node x', null], ['PHRASE=$(echo $(echo $(echo $(echo alpha bravo)))) node x', null], [`PHRASE="${'alpha bravo '.repeat(1e5)}" node x`, null],
+    // Une substitution se lit entière, ses guillemets et ses imbrications compris.
+    ['PHRASE="$(echo "alpha bravo charlie")" node x', 'node'], ['PHRASE=$(echo "alpha bravo charlie") node x', 'node'], ['PHRASE="`echo "alpha bravo charlie"`" node x', 'node'],
+    ['cd "$(dirname "$0")" && node x', 'node'], ['D="$(cd "$(dirname "$0")" && pwd)"; node x', 'node'],
+    // Affectations entières et courantes : le programme se trouve toujours.
+    ['OUT=$(mktemp)\nnode x.js', 'node'], ['PATH="${HOME}/bin:$PATH" npm run x', 'npm'], ['REV=$(git rev-parse HEAD) && node x.js', 'node'], ['A=1 B="$C" D=${E} F="$(date +%s)" G=`date` node x.js', 'node'], ['A= node x.js', 'node'],
+    // Le reste, comme avant.
+    ['npm test 2>&1 | tail -5', 'npm'], ['cd /ws/demo && /usr/local/bin/node x.js', 'node'], ['cd x 2>&1 && node y', 'node'], ['cd x >/dev/null; ls', 'ls'], ['cd /ws/demo', null], ['node;ls', 'node'], ['cd x || exit 1', 'exit'],
+    ['A=1 \\\n  node x.js', 'node'], ['  \n node x', 'node'], ['$HOME/bin/outil x', 'outil'], ['"/ws/mon outil/x" y', null], ['(cd x; node y)', null], ['f() { node x; }', null], ['# note\nnode x', null], ['', null], [null, null],
+  ]) assert.equal(programmeDe(commande), attendu, String(commande));
+});
+
 test('import de la passerelle : appels d’outil au format JSON réel, reprise incrémentale, sans doublon avec les transcriptions', async () => {
   const { default: importerPasserelle, evenementsDe } = await import('../src/import/agentgateway.js');
   const ligne = (t, cible, outil, http, extra = {}) => JSON.stringify({ level: 'info', time: t, scope: 'request', 'http.method': 'POST', 'http.path': '/mcp', 'http.status': http, protocol: 'mcp', 'mcp.method.name': 'tools/call', 'mcp.target': cible, 'mcp.resource.type': 'tool', 'gen_ai.tool.name': outil, 'mcp.session.id': 'sess-1', duration: '6ms', ...extra });
