@@ -497,12 +497,14 @@ export class Socle {
     return this.index.requete(`SELECT ${col} cle, ${SOMME} FROM evenements WHERE kind='cost.recorded' AND at>=? GROUP BY cle ORDER BY ${par === 'jour' ? 'cle' : 'sortie DESC'}`, depuis);
   }
 
-  evenements({ kind = null, session = null, sauf = null, limite = 200 } = {}) {
+  // `origine`, `serveur`, `outil`, `motif` : ces champs de `data`, à l'identique ; filtrés ici, avant la coupe à `limite`.
+  evenements({ kind = null, session = null, sauf = null, limite = 200, ...champs } = {}) {
     const p = []; let sql = 'SELECT id, at, kind, actor, site, subject, correlation, data, model, tok_out, usd FROM evenements WHERE 1=1';
     if (kind) { sql += ' AND kind LIKE ?'; p.push(`${kind}%`); }
     if (sauf) { sql += ' AND kind NOT LIKE ?'; p.push(`${sauf}.%`); }
     // Une session et ses sous-agents (corrélation « session » ou « session:… »).
     if (session) { sql += " AND (correlation=? OR correlation LIKE ? || ':%')"; p.push(session, session); }
+    for (const c of ['origine', 'serveur', 'outil', 'motif']) if (champs[c]) { sql += ` AND json_extract(data,'$.${c}')=?`; p.push(champs[c]); }
     return this.index.requete(`${sql} ORDER BY at DESC LIMIT ?`, ...p, Math.min(+limite || 200, 2000)).map((e) => ({ ...e, data: JSON.parse(e.data) }));
   }
 
