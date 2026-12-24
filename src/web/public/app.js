@@ -309,7 +309,13 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') $('#tiroir').hidden = true; });
 $('#rafraichir').onclick = async (ev) => {
   const b = ev.currentTarget; b.disabled = true; b.textContent = 'Rafraîchissement…';
-  try { await api('/api/rafraichir', { method: 'POST' }); await router(); } finally { b.disabled = false; b.textContent = 'Rafraîchir'; }
+  try {
+    $('#echec')?.remove();
+    await api('/api/rafraichir', { method: 'POST' }); await router();
+  } catch (e) {
+    // La vue reste en place : sans ce message, des données périmées passeraient pour fraîches.
+    $('#vue').insertAdjacentHTML('afterbegin', `<div class="carte" id="echec" role="alert"><b>Erreur</b> : rafraîchissement impossible (${h(e.message)}). Les données affichées sont peut-être périmées.</div>`);
+  } finally { b.disabled = false; b.textContent = 'Rafraîchir'; }
 };
 api('/api/etat').then((e) => { $('#site').textContent = `site ${e.site}`; }).catch(() => {});
 window.addEventListener('hashchange', router);
