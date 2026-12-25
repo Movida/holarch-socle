@@ -2,7 +2,8 @@
 type: decision
 title: La copie de service ne se pose que là où HOLARCH tient encore ses services
 description: "Depuis le choix de l'auteur du 2026-12-23 (atelier, D-2026-12-23-architecte-99, A), l'atelier tient sur Medabot le hub et les accès distants ; les services de HOLARCH y sont supprimés (D-2026-12-24-architecte-120). La règle `verifier-avant-de-rendre` y fait encore poser la copie de service, ce qui recréerait les services remplacés. Correction de son seul énoncé, sans rouvrir l'arbre."
-status: draft
+status: stable
+approved: { by: human:auteur, at: 2026-12-25, ref: "D-2026-12-25-holarch-01, réponse A de la boîte du 2026-12-25 : « Approuver la correction telle quelle »" }
 links:
   derives_from: [/arbre/decisions/2026-10-07-copie-de-service.md]
   modifies: [/arbre/rules.yaml]
