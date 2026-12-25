@@ -3,9 +3,9 @@
 // `conteneur.devcontainer`, clés du format telles quelles (P2), fusionnées comme les autres réglages ; le socle pose
 // ensuite les siennes, qu'aucune couche ne remplace : le nom, la connexion Claude (`connexion_claude`), les
 // transcriptions du projet et les règles du compte en lecture, le volume ssh, les variables de Claude Code, la clé d'API
-// vidée, la reprise de propriété des volumes, et le gitleaks de l'hôte en lecture pour le crochet de commit (décision
-// garde-sans-passage-muet). Une couche qui en pose une ne se génère pas, et c'est dit. Lecture pure :
-// `holarch projet creer` écrit le texte, l'audit le compare au fichier.
+// et l'adresse de l'agent SSH vidées (décision agent-ssh-hors-des-conteneurs), la reprise de propriété des volumes, et le
+// gitleaks de l'hôte en lecture pour le crochet de commit (décision garde-sans-passage-muet). Une couche qui en pose une
+// ne se génère pas, et c'est dit. Lecture pure : `holarch projet creer` écrit le texte, l'audit le compare au fichier.
 import { dossierClaude } from './projets.js';
 
 export const FICHIER = '.devcontainer/devcontainer.json';
@@ -37,7 +37,7 @@ const COMMENTAIRES = {
     mounts: 'Socle : le ~/.claude de l’hôte (connexion_claude: hote), une dérogation : le contrôle montage-sensible le dit tant qu’une exception du profil ne le lève pas. Le gitleaks de la garde de commit en lecture. La clé de déploiement dans un volume propre au projet.',
   },
   containerEnv: 'Socle : toute session, ouverte dans un sous-dossier ou un worktree comprise, range ses transcriptions dans le dossier de ce projet (CLAUDE_CODE_PROJECT_DIR_NAME, Claude Code 2.1.234 et suivants, avec CLAUDE_CONFIG_DIR).',
-  remoteEnv: 'Socle : la connexion Claude du conteneur sert, jamais une clé d’API reçue de l’hôte.',
+  remoteEnv: 'Socle : la connexion Claude du conteneur sert, jamais une clé d’API reçue de l’hôte ; la clé de déploiement aussi, jamais l’agent SSH de l’hôte que VS Code transmet. SSH_AUTH_SOCK vidée le cache à git et à ssh, sans le couper : sa prise reste dans /tmp.',
   onCreateCommand: 'Socle : un volume neuf appartient à root ; il est rendu à l’utilisateur avant que l’éditeur se connecte et y écrive (onCreateCommand passe avant updateContentCommand et postCreateCommand).',
 };
 
@@ -88,7 +88,7 @@ export function genererConteneur({ nom, config = {} }) {
     initializeCommand: `mkdir -p ${connexion === 'volume' ? `\${localEnv:HOME}/.claude/projects/${dossier} \${localEnv:HOME}/.claude/rules ` : ''}\${localEnv:HOME}/${OUTILS.hote}`,
     mounts: montages,
     containerEnv: { CLAUDE_CONFIG_DIR: `${maison}/.claude`, CLAUDE_CODE_PROJECT_DIR_NAME: dossier },
-    remoteEnv: { ANTHROPIC_API_KEY: '' },
+    remoteEnv: { ANTHROPIC_API_KEY: '', SSH_AUTH_SOCK: '' },
     ...(proprietaire.length && { onCreateCommand: { holarch: `sudo chown ${u}:${u} ${proprietaire.join(' ')}` } }),
   };
 

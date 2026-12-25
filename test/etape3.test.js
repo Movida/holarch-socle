@@ -1379,7 +1379,7 @@ test('conteneur généré : clés du socle après celles des couches, gpu, conne
   const volumes = (nom) => g(base, nom).conteneur.mounts.filter((m) => m.endsWith(',type=volume')).map((m) => m.match(/^source=([^,]+)/)[1]);
   assert.deepEqual([volumes('Foo'), volumes('foo')], [['Foo-claude', 'Foo-ssh'], ['foo-claude', 'foo-ssh']]);
   assert.deepEqual([v.conteneur.containerEnv, v.conteneur.remoteEnv, v.conteneur.onCreateCommand], [{ CLAUDE_CONFIG_DIR: '/home/vscode/.claude', CLAUDE_CODE_PROJECT_DIR_NAME: '-workspaces-Neuf-2-x' },
-    { ANTHROPIC_API_KEY: '' }, { holarch: 'sudo chown vscode:vscode /home/vscode/.claude /home/vscode/.claude/projects /home/vscode/.ssh' }]);
+    { ANTHROPIC_API_KEY: '', SSH_AUTH_SOCK: '' }, { holarch: 'sudo chown vscode:vscode /home/vscode/.claude /home/vscode/.claude/projects /home/vscode/.ssh' }]);
   // Les couches s'ajoutent à ce que pose le socle, sans le remplacer.
   const c = g({ devcontainer: { ...base.devcontainer, mounts: ['source=cache,target=/cache,type=volume'], containerEnv: { A: '1' }, onCreateCommand: { outil: 'x' } } }).conteneur;
   assert.deepEqual([c.mounts.length, c.mounts[0], c.containerEnv.A, Object.keys(c.onCreateCommand)], [6, 'source=cache,target=/cache,type=volume', '1', ['outil', 'holarch']]);
@@ -1401,6 +1401,9 @@ test('conteneur généré : clés du socle après celles des couches, gpu, conne
     // Dans l'autre section aussi : `remoteEnv` l'emporte pour les sessions, `containerEnv` se commite en clair.
     [{ devcontainer: { ...base.devcontainer, remoteEnv: { CLAUDE_CONFIG_DIR: '/x', CLAUDE_CODE_PROJECT_DIR_NAME: 'y' } } }, /: remoteEnv\.CLAUDE_CONFIG_DIR, remoteEnv\.CLAUDE_CODE_PROJECT_DIR_NAME$/],
     [{ devcontainer: { ...base.devcontainer, containerEnv: { ANTHROPIC_API_KEY: 'k' } } }, /: containerEnv\.ANTHROPIC_API_KEY$/],
+    // L'agent SSH de l'hôte (Q41) : aucune couche ne rend son adresse au conteneur, par aucune des deux sections.
+    [{ devcontainer: { ...base.devcontainer, remoteEnv: { SSH_AUTH_SOCK: '/tmp/agent.sock' } } }, /: remoteEnv\.SSH_AUTH_SOCK$/],
+    [{ devcontainer: { ...base.devcontainer, containerEnv: { SSH_AUTH_SOCK: '/tmp/agent.sock' } } }, /: containerEnv\.SSH_AUTH_SOCK$/],
     [{ devcontainer: { ...base.devcontainer, onCreateCommand: { holarch: 'x' } } }, /: onCreateCommand\.holarch$/],
     [{ devcontainer: { ...base.devcontainer, mounts: [{ type: 'bind', source: '/x', target: '/home/vscode/.ssh' }] } }, /: mounts \(cible \/home\/vscode\/\.ssh\)$/],
     [{ devcontainer: { ...base.devcontainer, mounts: ['type=volume, src=x, dst=/home/vscode/.claude'] } }, /: mounts \(cible \/home\/vscode\/\.claude\)$/],

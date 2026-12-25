@@ -1,5 +1,16 @@
 # Journal de l'arbre
 
+## 2026-12-25
+
+* **Agent SSH de l'hôte dans les conteneurs générés, solution proposée** (session cloud, sans le poste ; Q41). La
+  documentation de Dev Containers dit le transfert automatique et ne donne aucun réglage pour le couper. Fait : le socle
+  vide `SSH_AUTH_SOCK` par `remoteEnv`, qu'aucune couche ne remplace ; contrat config 0.10.0 ; décision
+  `agent-ssh-hors-des-conteneurs` en brouillon, avec les voies comparées et l'essai à faire sur le poste. Essai local
+  d'OpenSSH, hors VS Code : variable vide, l'agent n'est plus trouvé ; prise nommée, il répond encore. La coupure complète
+  est un geste du poste (clé du compte hors de l'agent transmis). **Constats** : le pont HTTPS de VS Code reste à mesurer
+  (Q42) ; `montage-sensible` ne signale pas une couche qui monterait la prise de l'agent. Le `devcontainer.json` du socle
+  n'est pas régénéré ici : `holarch projet creer holarch-socle` sur le poste.
+
 ## 2026-12-24
 
 * **Revue de code, les six défauts restants** (session cloud, sans le poste ; suite de la PR 4, dont la PR 5 reprend les
