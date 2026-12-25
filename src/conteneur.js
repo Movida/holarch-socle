@@ -4,8 +4,8 @@
 // ensuite les siennes, qu'aucune couche ne remplace : le nom, la connexion Claude (`connexion_claude`), les
 // transcriptions du projet et les règles du compte en lecture, le volume ssh, les variables de Claude Code, la clé d'API
 // et l'adresse de l'agent SSH vidées (décision agent-ssh-hors-des-conteneurs), la reprise de propriété des volumes, et le
-// gitleaks de l'hôte en lecture pour le crochet de commit (décision garde-sans-passage-muet). Une couche qui en pose une ne se génère pas, et c'est dit. Lecture pure :
-// `holarch projet creer` écrit le texte, l'audit le compare au fichier.
+// gitleaks de l'hôte en lecture pour le crochet de commit (décision garde-sans-passage-muet). Une couche qui en pose une
+// ne se génère pas, et c'est dit. Lecture pure : `holarch projet creer` écrit le texte, l'audit le compare au fichier.
 import { dossierClaude } from './projets.js';
 
 export const FICHIER = '.devcontainer/devcontainer.json';
