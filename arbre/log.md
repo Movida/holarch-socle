@@ -2,6 +2,14 @@
 
 ## 2026-12-25
 
+* **Pose de la copie de service hors de l'atelier, décision approuvée** (session cloud, sans le poste ; réponse A de
+  l'auteur à D-2026-12-25-holarch-01, « Approuver la correction telle quelle »). Fait : décision `pose-hors-de-l-atelier`
+  stable ; énoncé, raison et approbation de `verifier-avant-de-rendre` réécrits dans `rules.yaml` comme la décision les
+  écrit ; `.claude/rules/holarch/verifier-avant-de-rendre.md` régénéré pour ce dépôt seul (hors de Medabot, où
+  `holarch regles appliquer` ne se relance pas). Les copies des règles sur le poste suivront au prochain `regles
+  appliquer` d'un site où HOLARCH tient ses services. **Reste** : le rappel de retard de la reprise (`src/contexte.js`),
+  hors de cette décision.
+
 * **Pose de la copie de service hors de l'atelier, décision proposée** (session cloud, sans le poste ; sur la réponse
   de l'Architecte à la bascule du hub de Medabot). La règle `verifier-avant-de-rendre` fait poser la copie de service
   sur Medabot, où l'atelier tient désormais le hub et les accès distants et où les services de HOLARCH sont supprimés :

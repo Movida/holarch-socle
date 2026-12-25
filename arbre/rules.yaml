@@ -30,11 +30,11 @@
   approved: { by: human:auteur, at: 2026-10-07, ref: "échange du 2026-10-07, avis rendu règle par règle, choix cliquables" }
   source: harvest
 - id: verifier-avant-de-rendre
-  statement: "Avant de rendre la main, `npm test` est vert ; quand l'interface change, le test visuel (`npm run test:visuel`) passe aussi ; puis la copie de service est posée là où elle tourne (`holarch service poser`), ce qui relance l'interface."
-  why: "Un changement non vérifié casse la session suivante ; un service qui lance la copie de travail tourne sur du code inachevé, une copie non posée montre l'ancienne version."
+  statement: "Avant de rendre la main, `npm test` est vert ; quand l'interface change, le test visuel (`npm run test:visuel`) passe aussi ; puis, là où HOLARCH tient encore ses services, la copie de service y est posée (`holarch service poser`), ce qui relance l'interface. Là où l'atelier les tient (Medabot), rien ne se pose."
+  why: "Un changement non vérifié casse la session suivante ; un service qui lance la copie de travail tourne sur du code inachevé, une copie non posée montre l'ancienne version. Là où l'atelier tient les services, une pose recréerait ceux qu'il a remplacés."
   level: reminder
   status: stable
-  approved: { by: human:auteur, at: 2026-10-07, ref: "décision copie-de-service approuvée telle quelle, échange du 2026-10-07" }
+  approved: { by: human:auteur, at: 2026-12-25, ref: "décision pose-hors-de-l-atelier, D-2026-12-25-holarch-01, réponse A de la boîte du 2026-12-25 : « Approuver la correction telle quelle »" }
   source: harvest
 - id: commits
   statement: "Commits — résumé impératif court, en français ; un commit, une intention."
