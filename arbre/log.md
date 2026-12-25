@@ -2,6 +2,14 @@
 
 ## 2026-12-25
 
+* **Pose de la copie de service hors de l'atelier, décision proposée** (session cloud, sans le poste ; sur la réponse
+  de l'Architecte à la bascule du hub de Medabot). La règle `verifier-avant-de-rendre` fait poser la copie de service
+  sur Medabot, où l'atelier tient désormais le hub et les accès distants et où les services de HOLARCH sont supprimés :
+  la pose les recréerait. Fait : décision `pose-hors-de-l-atelier` en brouillon, qui corrige le seul énoncé de la
+  règle (poser là où HOLARCH tient encore ses services, rien sur Medabot), sans rouvrir l'arbre gelé le 2026-12-23 ;
+  soumise à l'auteur. `rules.yaml` inchangé d'ici son choix. **Constat** : le rappel de retard de la reprise
+  (`src/contexte.js`) invite encore à la pose.
+
 * **Agent SSH de l'hôte dans les conteneurs générés, solution proposée** (session cloud, sans le poste ; Q41). La
   documentation de Dev Containers dit le transfert automatique et ne donne aucun réglage pour le couper. Fait : le socle
   vide `SSH_AUTH_SOCK` par `remoteEnv`, qu'aucune couche ne remplace ; contrat config 0.10.0 ; décision
