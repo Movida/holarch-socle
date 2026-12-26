@@ -1,5 +1,13 @@
 # Journal de l'arbre
 
+## 2026-12-26
+
+* **Essai de l'agent SSH, étape 3 corrigée** (session cloud, sans le poste ; Q41). La décision en brouillon
+  `agent-ssh-hors-des-conteneurs` faisait rejouer `holarch projet creer` sur Medabot. Lu dans `src/creation.js` : cette
+  commande y reposerait aussi l'accès distant que l'atelier a remplacé (étape `distant`) et y appliquerait les règles,
+  gelées (étape `regles`). L'essai ajoute désormais la ligne à la main, sans la commiter. Comment régénérer le seul
+  `devcontainer.json` sur Medabot reste à trancher après l'essai.
+
 ## 2026-12-25
 
 * **Pose de la copie de service hors de l'atelier, décision approuvée** (session cloud, sans le poste ; réponse A de

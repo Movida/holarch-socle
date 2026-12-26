@@ -61,8 +61,10 @@ déploiement de chaque projet avant de reconstruire son conteneur.
 1. Sur l'hôte, `ssh-add -l` dans WSL puis dans PowerShell : lequel des deux agents porte la clé du compte.
 2. Dans un conteneur actuel ouvert par VS Code : `echo "[$SSH_AUTH_SOCK]"` et `ssh-add -l`. La clé du compte est
    attendue ; sinon l'essai ne prouvera rien.
-3. Vérifier la clé de déploiement (`.devcontainer/deploy-key.sh`), rejouer `holarch projet creer <projet>`, reconstruire
-   le conteneur.
+3. Vérifier la clé de déploiement (`.devcontainer/deploy-key.sh`), ajouter `"SSH_AUTH_SOCK": ""` au `remoteEnv` du
+   `devcontainer.json`, sans le commiter, puis reconstruire le conteneur. **Sur Medabot, ne pas rejouer
+   `holarch projet creer`** : son étape `distant` y reposerait l'accès distant que l'atelier a remplacé, et son étape
+   `regles` y appliquerait des règles que l'atelier a gelées (décision `pose-hors-de-l-atelier`).
 4. Dans un terminal neuf de VS Code, puis dans une session Claude Code : la variable est vide, `ssh -T git@github.com` ne
    répond jamais au nom du compte seul, `git push --dry-run` passe. Variable remplie de nouveau : passer à la voie b.
 5. `SSH_AUTH_SOCK="$(ls -t /tmp/vscode-ssh-auth-*.sock | head -1)" ssh-add -l` : la clé du compte est encore attendue. C'est
@@ -77,7 +79,9 @@ déploiement de chaque projet avant de reconstruire son conteneur.
 la voie a. Un usage réel de l'agent de l'hôte dans un conteneur : une dérogation écrite, pas une exception muette.
 
 **Conséquences.** `src/conteneur.js`, ses tests et le contrat 0.10.0 dans le même changement. L'audit signalera
-`conteneur-genere` sur chaque projet généré, celui du socle compris, jusqu'à ce que `holarch projet creer` y soit rejoué.
+`conteneur-genere` sur chaque projet généré, celui du socle compris, jusqu'à ce que son fichier soit régénéré. Là où
+HOLARCH tient encore ses services, `holarch projet creer` le fait. Sur Medabot, il ne se rejoue pas (étape 3 de l'essai) :
+[À COMPLÉTER : comment y régénérer le seul `devcontainer.json`, à trancher après l'essai].
 Hors de cette décision : le pont HTTPS (Q42), et le contrôle `montage-sensible`, qui ne signale pas une couche qui
 monterait elle-même la prise de l'agent (constaté le 2026-12-25).
 
