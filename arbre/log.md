@@ -2,6 +2,15 @@
 
 ## 2026-12-28
 
+* **Identifiants de l'hôte hors des conteneurs générés, essai joué** (session cloud, et une session sur le poste ouverte
+  avec l'accord de l'auteur ; Q41 et Q42 résolues). Constaté sous VS Code : `SSH_AUTH_SOCK` vidée reste vide, `git` et
+  `ssh` n'atteignent plus la clé du compte ; la prise nommée à la main l'ouvre encore ; l'identifiant GitHub en HTTPS
+  passait aussi, par un second relais. Fait : le socle éteint ce relais dans chaque conteneur généré (réglage
+  `dev.containers.gitCredentialHelperConfigLocation: none`, contrat de configuration 0.11.0) ; décision
+  `agent-ssh-hors-des-conteneurs` réécrite avec les relevés ; elle ne recommande plus de retirer la clé de l'agent de l'hôte.
+  L'auteur l'approuve le jour même (réponse A à D-2026-12-28-holarch-01) : elle passe en `stable`. **Reste** : le
+  `devcontainer.json` du socle régénéré, dans une PR à part.
+
 * **Licence : de MIT à Apache-2.0** (session cloud, sans le poste ; réponse A de l'auteur à D-2026-12-28-architecte-01).
   Fait : `LICENSE`, README et `package.json` du socle ; un projet neuf de type `depot-public` naît sous Apache-2.0
   (modèle `modeles/projet/licences/Apache-2.0`, texte officiel sans champ à remplir). Le modèle MIT reste disponible.
