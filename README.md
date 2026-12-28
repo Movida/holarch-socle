@@ -88,4 +88,4 @@ Le détail : [`docs/architecture.md`](docs/architecture.md).
 
 ## Licence
 
-MIT — voir [`LICENSE`](LICENSE).
+Apache-2.0 — voir [`LICENSE`](LICENSE). Les copies prises avant le 28/12/2026 restent sous MIT.
