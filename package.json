@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Socle autour des agents d'IA : règles embarquées, visibilité, savoir vérifié, régulation.",
   "type": "module",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "bin": {
     "holarch": "bin/holarch.js"
   },

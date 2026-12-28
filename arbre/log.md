@@ -11,6 +11,11 @@
   L'auteur l'approuve le jour même (réponse A à D-2026-12-28-holarch-01) : elle passe en `stable`. **Reste** : le
   `devcontainer.json` du socle régénéré, dans une PR à part.
 
+* **Licence : de MIT à Apache-2.0** (session cloud, sans le poste ; réponse A de l'auteur à D-2026-12-28-architecte-01).
+  Fait : `LICENSE`, README et `package.json` du socle ; un projet neuf de type `depot-public` naît sous Apache-2.0
+  (modèle `modeles/projet/licences/Apache-2.0`, texte officiel sans champ à remplir). Le modèle MIT reste disponible.
+  Les copies prises avant ce jour restent sous MIT.
+
 ## 2026-12-26
 
 * **Essai de l'agent SSH, étape 3 corrigée** (session cloud, sans le poste ; Q41). La décision en brouillon
