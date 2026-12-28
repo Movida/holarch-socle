@@ -2,6 +2,11 @@
 
 ## 2026-12-28
 
+* **Conteneur du socle régénéré** (session cloud, sans le poste ; décision `agent-ssh-hors-des-conteneurs`). Fait :
+  `.devcontainer/devcontainer.json` porte `SSH_AUTH_SOCK` vidée et le relais HTTPS éteint, écrit par `genererConteneur` à
+  partir des clés du fichier commité ; l'ancien générateur, ainsi nourri, rendait ce fichier à l'octet près. Il vaudra à
+  la prochaine reconstruction du conteneur, dont la clé de déploiement doit être enregistrée avant.
+
 * **Identifiants de l'hôte hors des conteneurs générés, essai joué** (session cloud, et une session sur le poste ouverte
   avec l'accord de l'auteur ; Q41 et Q42 résolues). Constaté sous VS Code : `SSH_AUTH_SOCK` vidée reste vide, `git` et
   `ssh` n'atteignent plus la clé du compte ; la prise nommée à la main l'ouvre encore ; l'identifiant GitHub en HTTPS
