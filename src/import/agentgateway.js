@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ulid } from '../ulid.js';
-import { lireJson, ecrireJson } from '../commun.js';
+import { lireJson, ecrireJson, hacher } from '../commun.js';
 
 const duree = (d) => { const m = /^([\d.]+)(ms|s|µs|us)$/.exec(String(d || '')); return m ? Math.round(+m[1] * { ms: 1, s: 1000, µs: 1e-3, us: 1e-3 }[m[2]]) : null; };
 const statut = (http) => (http === 401 || http === 403 ? 'refuse' : http >= 400 ? 'erreur' : null);
@@ -50,18 +50,31 @@ export function evenementsDe(lignes, nom) {
   return out;
 }
 
+// Ce qui reconnaît le fichier déjà lu : les octets qui précèdent la position (quelques lignes, chacune datée).
+const EMPREINTE = 1024;
+const empreinte = (tampon, fin) => hacher(tampon.toString('latin1', Math.max(0, fin - EMPREINTE), fin));
+
 export default function importerPasserelle(options, { journal, donnees }) {
   const f = options.fichier;
   if (!f || !fs.existsSync(f)) return { fichiers_lus: 0, ajoutes: 0, ignores: 0, refuses: 0, absent: f || null };
   const etatF = path.join(donnees, 'import', 'agentgateway.json');
   const etat = lireJson(etatF, {}); // premier import : vide
-  const st = fs.statSync(f); const prec = etat[f];
-  // Même fichier, qui a grandi : on reprend après la dernière ligne lue ; sinon (rotation, troncature) depuis le début.
-  const debut = prec && prec.ino === st.ino && st.size >= prec.position ? prec.position : 0;
+  const prec = etat[f]; let ino; let debut = 0; let base = 0; let tampon;
   const fd = fs.openSync(f, 'r');
-  const tampon = Buffer.alloc(Math.max(0, st.size - debut));
-  fs.readSync(fd, tampon, 0, tampon.length, debut); fs.closeSync(fd);
-  const texte = tampon.toString('utf8'); const complet = texte.slice(0, texte.lastIndexOf('\n') + 1); // seulement les lignes complètes
+  try {
+    const st = fs.fstatSync(fd); ino = st.ino;
+    const lire = (de) => { const t = Buffer.alloc(st.size - de); return t.subarray(0, fs.readSync(fd, t, 0, t.length, de)); };
+    // Même fichier, qui a grandi : on reprend après la dernière ligne lue ; sinon (rotation, troncature) depuis le début.
+    // Vidé sur place puis regrossi, il garde son inode et dépasse l'ancienne position : l'empreinte de ce qui la précède,
+    // relu avec la suite, le dit. Un état écrit avant l'empreinte n'en a pas : sa position vaut encore.
+    if (prec && prec.ino === ino && st.size >= prec.position) {
+      base = Math.max(0, prec.position - EMPREINTE); tampon = lire(base);
+      if (prec.empreinte === undefined || prec.empreinte === empreinte(tampon, prec.position - base)) debut = prec.position;
+      else { base = 0; tampon = null; }
+    }
+    tampon ??= lire(0);
+  } finally { fs.closeSync(fd); }
+  const texte = tampon.toString('utf8', debut - base); const complet = texte.slice(0, texte.lastIndexOf('\n') + 1); // seulement les lignes complètes
   // Chaque événement, avec l'octet où commence sa ligne.
   const evenements = []; const ligneDe = new Map(); let o = 0;
   for (const l of complet.split('\n')) {
@@ -72,7 +85,8 @@ export default function importerPasserelle(options, { journal, donnees }) {
   // Un événement refusé par le journal n'est pas perdu : la position s'arrête au début de sa ligne, relue au passage
   // suivant (les événements acceptés qui la suivent reviennent avec le même identifiant et sont ignorés).
   const refus = r.refuses.map((x) => ligneDe.get(x.evenement?.id)).filter((x) => x !== undefined);
-  etat[f] = { ino: st.ino, position: debut + (refus.length ? Math.min(...refus) : Buffer.byteLength(complet)) };
+  const position = debut + (refus.length ? Math.min(...refus) : Buffer.byteLength(complet));
+  etat[f] = { ino, position, empreinte: empreinte(tampon, position - base) };
   ecrireJson(etatF, etat, { indent: 0 });
   return { fichiers_lus: 1, ...r, refuses: r.refuses.length };
 }

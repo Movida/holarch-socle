@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { Socle } from '../src/socle.js';
 import { creerServeurMcp } from '../src/mcp/serveur.js';
@@ -320,4 +321,41 @@ test('V6 : l’audit date le retrait d’un projet déclaré par son jour local 
     const e = s.audit({}).cibles.find((x) => x.projet === null).ecarts.find((x) => x.cle === 'projet-absent:holarch:project:parti');
     assert.match(e?.message ?? '', /\(retiré de l’inventaire le 2026-10-16\)/);
   } finally { if (fuseau === undefined) delete process.env.TZ; else process.env.TZ = fuseau; }
+});
+
+// Revue de code du 2026-12-24 (PR 4) : la page Journal demandait les 300 derniers événements, puis y cherchait l'origine,
+// le serveur, l'outil ou le motif ; un lien du tableau de bord annonçant quatre échecs ouvrait un journal vide. Le filtre
+// se fait dans la requête, avant la coupe : essayé par la vraie route et par le vrai script de la page.
+test('journal de l’interface : origine, serveur, outil et motif se filtrent avant la coupe à 300', async () => {
+  const s = new Socle({ site: 'local', donnees: tmp(), web: {}, tarifs: {}, inventaire: {}, import: {} });
+  const T = Date.now() - 3600e3;
+  const e = (n, kind, data) => ({ id: ulid(T + n * 1000, `f${n}`), at: new Date(T + n * 1000).toISOString(), kind, actor: 'agent:claude-code/m', correlation: `s${n}`, classification: 'internal', data });
+  const rares = [['tool.denied', { origine: 'hook', outil: 'Rare' }], ['tool.called', { serveur: 'rare', outil: 'lire', statut: 'erreur' }], ['tool.failed', { outil: 'Bash', motif: 'delai' }]];
+  const communs = [['tool.denied', { origine: 'regle', outil: 'Bash' }], ['tool.called', { serveur: 'commun', outil: 'lire', statut: 'ok' }], ['tool.failed', { outil: 'Bash', motif: 'sortie' }]];
+  let n = 0;
+  s.journal.ajouter([...rares.flatMap(([k, d]) => [1, 2, 3, 4].map(() => e(n++, k, d))), ...communs.flatMap(([k, d]) => Array.from({ length: 350 }, () => e(n++, k, d)))]);
+  s.indexer();
+  const srv = creerServeur(s); await new Promise((ok) => srv.listen(0, '127.0.0.1', ok)); const racine = `http://127.0.0.1:${srv.address().port}`;
+  const source = fs.readFileSync(new URL('../src/web/public/app.js', import.meta.url), 'utf8');
+  // Le script du navigateur, avec un DOM réduit à ce qu'il touche ; ses lectures vont au vrai serveur.
+  const ouvrir = async (hash) => {
+    const elements = new Map(); const lectures = [];
+    const $ = (q) => { if (!elements.has(q)) elements.set(q, { innerHTML: '', textContent: '' }); return elements.get(q); };
+    vm.runInNewContext(source, { document: { querySelector: $, querySelectorAll: () => [], addEventListener() {} }, window: { addEventListener() {} }, location: { hash }, URLSearchParams,
+      fetch: (p, o) => { const l = fetch(racine + p, o); lectures.push(l); return l; } });
+    for (let i = 0; i < 200 && !$('#vue').innerHTML.includes('<h1>Journal</h1>'); i++) await new Promise((ok) => setTimeout(ok, 10));
+    await Promise.allSettled(lectures);
+    return $('#vue').innerHTML;
+  };
+  try {
+    for (const [kind, cle, valeur] of [['tool.denied', 'origine', 'hook'], ['tool.denied', 'outil', 'Rare'], ['tool.called', 'serveur', 'rare'], ['tool.failed', 'motif', 'delai']]) {
+      const lus = await (await fetch(`${racine}/api/evenements?${new URLSearchParams({ limite: 300, kind, [cle]: valeur })}`)).json();
+      assert.deepEqual(lus.map((x) => x.data[cle]), Array(4).fill(valeur), `route, ${cle}`);
+      const page = await ouvrir(`#/journal?kind=${kind}&${cle}=${valeur}`);
+      assert.equal(page.split('<div class="evenement">').length - 1, 4, `page, ${cle}`);
+    }
+    // Deux filtres ensemble, une valeur absente, et une valeur qui n'est pas du SQL.
+    const compter = async (q) => (await (await fetch(`${racine}/api/evenements?${new URLSearchParams({ limite: 300, ...q })}`)).json()).length;
+    assert.equal(await compter({ origine: 'hook', outil: 'Bash' }), 0); assert.equal(await compter({ outil: 'Bash' }), 300); assert.equal(await compter({ motif: "' OR 1=1 --" }), 0);
+  } finally { srv.close(); srv.closeAllConnections(); }
 });

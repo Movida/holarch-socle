@@ -32,7 +32,8 @@ export function creerServeur(socle) {
     'GET /api/projets': () => socle.projets(),
     'GET /api/regles': (u) => socle.regles({ projet: u.searchParams.get('projet') }),
     'GET /api/consommation': (u) => socle.consommation({ jours: +(u.searchParams.get('jours') || 30), par: u.searchParams.get('par') || 'projet' }),
-    'GET /api/evenements': (u) => socle.evenements({ kind: u.searchParams.get('kind'), session: u.searchParams.get('session'), sauf: u.searchParams.get('sauf'), limite: u.searchParams.get('limite') }),
+    'GET /api/evenements': (u) => socle.evenements({ kind: u.searchParams.get('kind'), session: u.searchParams.get('session'), sauf: u.searchParams.get('sauf'), limite: u.searchParams.get('limite'),
+      origine: u.searchParams.get('origine'), serveur: u.searchParams.get('serveur'), outil: u.searchParams.get('outil'), motif: u.searchParams.get('motif') }),
     'GET /api/arbre': () => socle.arbre(),
     'POST /api/rafraichir': () => socle.rafraichir(),
     'POST /api/vue': (u) => socle.noterVue({ page: u.searchParams.get('page'), jours: u.searchParams.get('jours') }),
@@ -55,7 +56,9 @@ export function creerServeur(socle) {
   };
   return http.createServer(async (req, res) => {
     if (!admis(req)) { res.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('refusé : hôte ou origine non locale'); }
-    const u = new URL(req.url, 'http://local');
+    // `//` et consorts font lever `new URL` : sans ce garde, le rejet non traité arrête le processus.
+    let u;
+    try { u = new URL(req.url, 'http://local'); } catch { res.writeHead(400); return res.end('URL invalide'); }
     const route = routes[`${req.method} ${u.pathname}`];
     try {
       if (route) {

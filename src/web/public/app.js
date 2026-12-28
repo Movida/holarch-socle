@@ -176,7 +176,8 @@ async function journal(params) {
   const kind = params.get('kind') || ''; const session = params.get('session') || ''; const origine = params.get('origine') || ''; const serveur = params.get('serveur') || '';
   const outil = params.get('outil') || ''; const motif = params.get('motif') || '';
   // Sans filtre, les pages consultées (ui.viewed) restent hors du flux : nombreuses, elles noieraient le reste.
-  const ev = (await api(`/api/evenements?${new URLSearchParams({ limite: 300, ...(kind ? { kind } : { sauf: 'ui' }), ...(session && { session }) })}`)).filter((e) => (!origine || e.data?.origine === origine) && (!serveur || e.data?.serveur === serveur) && (!outil || e.data?.outil === outil) && (!motif || e.data?.motif === motif));
+  // Tout filtre se fait au serveur, avant la coupe à 300 : filtré ici, ce qui est plus ancien ne se trouverait pas.
+  const ev = await api(`/api/evenements?${new URLSearchParams({ limite: 300, ...(kind ? { kind } : { sauf: 'ui' }), ...(session && { session }), ...(origine && { origine }), ...(serveur && { serveur }), ...(outil && { outil }), ...(motif && { motif }) })}`);
   const garder = (k) => `#/journal?${new URLSearchParams({ ...(k && { kind: k }), ...(session && { session }) })}`;
   const familles = ['session', 'cost', 'tool', 'rule', 'element', 'inventory', 'ui'];
   return `
@@ -309,7 +310,13 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') $('#tiroir').hidden = true; });
 $('#rafraichir').onclick = async (ev) => {
   const b = ev.currentTarget; b.disabled = true; b.textContent = 'Rafraîchissement…';
-  try { await api('/api/rafraichir', { method: 'POST' }); await router(); } finally { b.disabled = false; b.textContent = 'Rafraîchir'; }
+  try {
+    $('#echec')?.remove();
+    await api('/api/rafraichir', { method: 'POST' }); await router();
+  } catch (e) {
+    // La vue reste en place : sans ce message, des données périmées passeraient pour fraîches.
+    $('#vue').insertAdjacentHTML('afterbegin', `<div class="carte" id="echec" role="alert"><b>Erreur</b> : rafraîchissement impossible (${h(e.message)}). Les données affichées sont peut-être périmées.</div>`);
+  } finally { b.disabled = false; b.textContent = 'Rafraîchir'; }
 };
 api('/api/etat').then((e) => { $('#site').textContent = `site ${e.site}`; }).catch(() => {});
 window.addEventListener('hashchange', router);

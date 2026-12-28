@@ -1,5 +1,52 @@
 # Journal de l'arbre
 
+## 2026-12-26
+
+* **Essai de l'agent SSH, étape 3 corrigée** (session cloud, sans le poste ; Q41). La décision en brouillon
+  `agent-ssh-hors-des-conteneurs` faisait rejouer `holarch projet creer` sur Medabot. Lu dans `src/creation.js` : cette
+  commande y reposerait aussi l'accès distant que l'atelier a remplacé (étape `distant`) et y appliquerait les règles,
+  gelées (étape `regles`). L'essai ajoute désormais la ligne à la main, sans la commiter. Comment régénérer le seul
+  `devcontainer.json` sur Medabot reste à trancher après l'essai.
+
+## 2026-12-25
+
+* **Pose de la copie de service hors de l'atelier, décision approuvée** (session cloud, sans le poste ; réponse A de
+  l'auteur à D-2026-12-25-holarch-01, « Approuver la correction telle quelle »). Fait : décision `pose-hors-de-l-atelier`
+  stable ; énoncé, raison et approbation de `verifier-avant-de-rendre` réécrits dans `rules.yaml` comme la décision les
+  écrit ; `.claude/rules/holarch/verifier-avant-de-rendre.md` régénéré pour ce dépôt seul (hors de Medabot, où
+  `holarch regles appliquer` ne se relance pas). Les copies des règles sur le poste suivront au prochain `regles
+  appliquer` d'un site où HOLARCH tient ses services. **Reste** : le rappel de retard de la reprise (`src/contexte.js`),
+  hors de cette décision.
+
+* **Pose de la copie de service hors de l'atelier, décision proposée** (session cloud, sans le poste ; sur la réponse
+  de l'Architecte à la bascule du hub de Medabot). La règle `verifier-avant-de-rendre` fait poser la copie de service
+  sur Medabot, où l'atelier tient désormais le hub et les accès distants et où les services de HOLARCH sont supprimés :
+  la pose les recréerait. Fait : décision `pose-hors-de-l-atelier` en brouillon, qui corrige le seul énoncé de la
+  règle (poser là où HOLARCH tient encore ses services, rien sur Medabot), sans rouvrir l'arbre gelé le 2026-12-23 ;
+  soumise à l'auteur. `rules.yaml` inchangé d'ici son choix. **Constat** : le rappel de retard de la reprise
+  (`src/contexte.js`) invite encore à la pose.
+
+* **Agent SSH de l'hôte dans les conteneurs générés, solution proposée** (session cloud, sans le poste ; Q41). La
+  documentation de Dev Containers dit le transfert automatique et ne donne aucun réglage pour le couper. Fait : le socle
+  vide `SSH_AUTH_SOCK` par `remoteEnv`, qu'aucune couche ne remplace ; contrat config 0.10.0 ; décision
+  `agent-ssh-hors-des-conteneurs` en brouillon, avec les voies comparées et l'essai à faire sur le poste. Essai local
+  d'OpenSSH, hors VS Code : variable vide, l'agent n'est plus trouvé ; prise nommée, il répond encore. La coupure complète
+  est un geste du poste (clé du compte hors de l'agent transmis). **Constats** : le pont HTTPS de VS Code reste à mesurer
+  (Q42) ; `montage-sensible` ne signale pas une couche qui monterait la prise de l'agent. Le `devcontainer.json` du socle
+  n'est pas régénéré ici : `holarch projet creer holarch-socle` sur le poste.
+
+## 2026-12-24
+
+* **Revue de code, les six défauts restants** (session cloud, sans le poste ; suite de la PR 4, dont la PR 5 reprend les
+  premiers). Chacun reproduit par un essai rouge, puis corrigé : jeton d'une adresse https recopié par `deploy-key.sh` ;
+  session parallèle dite « arrêtée en route » (moins de dix minutes : au conditionnel, sans marque) ; filtres de la page
+  Journal appliqués après la coupe à 300 (désormais dans la requête) ; mot d'un secret entre guillemets pris pour le
+  programme d'une commande (`programmeDe` lit les guillemets, null dans le doute) ; journal de passerelle vidé sur place
+  puis regrossi (empreinte de ce qui précède la position) ; doublons entre processus (l'écriture du journal prend
+  `prendreVerrou` et relit les ajouts des autres). **Constats** : les événements `tool.failed` déjà écrits peuvent porter
+  un tel mot dans `programme` ; les projets déjà créés gardent leur ancienne copie de `deploy-key.sh` ;
+  `.devcontainer/deploy-keys.sh` recopie aussi une adresse non reconnue. Copie de service non reposée (geste du poste).
+
 ## 2026-11-03
 
 * **Capsule des sauvegardes, retour d'essai** (poste, dépôt de la capsule, sur un retour d'essai rédigé dans un fil

@@ -73,12 +73,32 @@ const TEST_ROUGE = /^(?:#|ℹ) fail [1-9]/m;
 const COMMIT = /\bgit\b[^|;&\n]*\bcommit\b/;
 const REFUS_GARDE = /^HOLARCH : commit refusé par la règle /m;
 // Nom du premier programme d'une commande, après les `cd` et les affectations ; un nom seul, jamais un chemin ni un
-// argument (null s'il n'a pas la forme d'un nom).
+// argument (null s'il n'a pas la forme d'un nom). La commande se lit mot par mot, guillemets compris : coupée aux espaces,
+// `CLE="un secret entier" npm test` donnait un mot du secret pour programme. Un mot qui ne se lit pas sûrement (guillemet
+// ouvert, tableau, `$'…'`, substitution imbriquée au-delà de trois niveaux) arrête la lecture : null, jamais un reste.
+const entreGuillemets = (sub) => String.raw`"(?:[^"${'`'}\\$]|\\[^]|${sub}|\$(?![({]))*"`;
+const SUBSTITUTION = [1, 2, 3].reduce((sub) => [
+  String.raw`\$\((?:[^()"'${'`'}\\$#]|\\[^]|'[^']*'|${entreGuillemets(sub)}|${sub}|\$(?![({'"]))*\)`, // $(…)
+  String.raw`\$\{[^{}"'${'`'}\\$]*\}`, // ${…}
+  '`[^`\\\\]*`', // `…`
+].join('|'), '(?!)');
+const MOT_SHELL = new RegExp(String.raw`(?:[^\s"'${'`'}\\$&|;()<>]|\\[^\n]|'[^']*'|${entreGuillemets(SUBSTITUTION)}|${SUBSTITUTION}|\$(?![({'"]))+(?=[\s;&|<>)]|$)`, 'y');
+const BLANC_SHELL = /(?:[^\S\n]|\\\n)+/y;
+const SEPARATEUR_SHELL = /&&|\|\||[;|&\n]/y;
+const REDIRECTION_SHELL = /&>>?|[<>]+[&|]?/y; // après un `cd` : `2>&1`, `>/dev/null`
+const COMMANDE_LUE = 64 * 1024; // au-delà, coupée : le programme est en tête, et un mot coupé ne se lit pas
 export function programmeDe(commande) {
-  for (const segment of String(commande || '').split(/&&|\|\||[;|\n]/)) {
-    const mots = segment.trim().split(/\s+/).filter((m) => m && !/^\w+=/.test(m));
-    if (!mots.length || mots[0] === 'cd') continue;
-    const nom = path.basename(mots[0]);
+  const c = String(commande || '').slice(0, COMMANDE_LUE); let i = 0; let cd = false;
+  const lire = (motif) => { motif.lastIndex = i; const m = motif.exec(c)?.[0] ?? null; if (m !== null) i += m.length; return m; };
+  while (i < c.length) {
+    if (lire(BLANC_SHELL) !== null) continue;
+    if (cd && lire(REDIRECTION_SHELL) !== null) continue;
+    if (lire(SEPARATEUR_SHELL) !== null) { cd = false; continue; }
+    const mot = lire(MOT_SHELL);
+    if (mot === null) return null;
+    if (cd || /^\w+=/.test(mot)) continue;
+    if (mot === 'cd') { cd = true; continue; }
+    const nom = path.basename(mot);
     return /^[A-Za-z0-9._+-]{1,32}$/.test(nom) ? nom : null;
   }
   return null;

@@ -30,8 +30,11 @@ export function tailleContexte(transcription, { octets = 1024 * 1024 } = {}) {
  * résultat (veille du poste, redémarrage d'un accès distant). La session en cours est exclue. Une interruption voulue
  * (Échap) laisse un message de l'auteur après l'appel : elle n'en est pas une. Une coupure n'est annoncée qu'une fois :
  * `annoncees` ({ fichier: date de la coupure annoncée }, `coupuresAnnoncees`) écarte celles qu'une reprise a déjà dites.
+ * Rien dans la transcription ne distingue une coupure d'un outil encore en cours : écrite il y a moins de `repos` minutes,
+ * elle est `recente`, à dire au conditionnel et sans la marquer, pour qu'elle se rejuge ensuite. Limite : une session
+ * parallèle dont l'outil tourne depuis plus longtemps, ou qui attend depuis plus longtemps une réponse, passe pour coupée.
  */
-export function sessionsCoupees(transcription, { heures = 24, maintenant = Date.now(), octets = 1024 * 1024, annoncees = {} } = {}) {
+export function sessionsCoupees(transcription, { heures = 24, repos = 10, maintenant = Date.now(), octets = 1024 * 1024, annoncees = {} } = {}) {
   if (!transcription) return [];
   const dossier = path.dirname(transcription); let noms;
   try { noms = fs.readdirSync(dossier).filter((n) => n.endsWith('.jsonl') && path.join(dossier, n) !== path.resolve(transcription)); } catch { return []; }
@@ -45,7 +48,7 @@ export function sessionsCoupees(transcription, { heures = 24, maintenant = Date.
       const appels = e.type === 'assistant' && Array.isArray(e.message?.content) ? e.message.content.filter((c) => c.type === 'tool_use') : [];
       if (appels.length) {
         const q = appels.find((c) => c.name === 'AskUserQuestion')?.input?.questions?.[0]?.question;
-        coupees.push({ fichier: f, date: e.timestamp || new Date(m).toISOString(), question: q || null, outil: appels[0].name, quoi: appels[0].input?.description || null });
+        coupees.push({ fichier: f, date: e.timestamp || new Date(m).toISOString(), question: q || null, outil: appels[0].name, quoi: appels[0].input?.description || null, recente: maintenant - m < repos * 60e3 });
       }
       break;
     }
@@ -118,11 +121,16 @@ export function resume(s, dossier, { max = 1500, transcription = null, maintenan
   // marquées (`coupuresAnnoncees`), sans accueil elles se redisent.
   const marques = s.config?.accueil ? coupuresAnnoncees(s.config.accueil, { maintenant }) : null;
   // Trois au plus, et le dire : les autres, non marquées, viennent à la reprise suivante.
-  const toutes = sessionsCoupees(transcription, { maintenant, annoncees: marques?.lues }); const coupees = toutes.slice(0, 3);
+  const vues = sessionsCoupees(transcription, { maintenant, annoncees: marques?.lues });
+  const dire = (cs) => cs.map((c) => `${heureLocale(c.date)}, ${c.question ? `question restée sans réponse : « ${court(c.question, 120)} »` : `pendant ${c.outil}${c.quoi ? ` (${court(c.quoi, 60)})` : ''}`}`).join(' ; ');
+  const toutes = vues.filter((c) => !c.recente); const coupees = toutes.slice(0, 3);
   if (coupees.length) {
-    l.push(`Session(s) arrêtée(s) en route (24 h)${toutes.length > 3 ? ` (3 sur ${toutes.length}, les autres à la reprise suivante)` : ''} : ${coupees.map((c) => `${heureLocale(c.date)}, ${c.question ? `question restée sans réponse : « ${court(c.question, 120)} »` : `pendant ${c.outil}${c.quoi ? ` (${court(c.quoi, 60)})` : ''}`}`).join(' ; ')}. À signaler à l’auteur.`);
+    l.push(`Session(s) arrêtée(s) en route (24 h)${toutes.length > 3 ? ` (3 sur ${toutes.length}, les autres à la reprise suivante)` : ''} : ${dire(coupees)}. À signaler à l’auteur.`);
     try { marques?.noter(coupees); } catch { /* marque non écrite : la coupure se redira à la reprise suivante */ }
   }
+  // Tout juste écrites : une session parallèle au travail, ou une coupure à l'instant. Dites sans être marquées.
+  const recentes = vues.filter((c) => c.recente);
+  if (recentes.length) l.push(`Session(s) peut-être encore active(s), ou arrêtée(s) à l’instant${recentes.length > 3 ? ` (3 sur ${recentes.length})` : ''} : ${dire(recentes.slice(0, 3))}. Vérifier avant de reprendre leur travail.`);
   if (v.etape) {
     l.push(`Étape ${v.etape.numero} : ${court(v.etape.titre, 90)}${v.etape.close ? ' (close)' : ''}.`);
     if (v.etape.dernier_fait) l.push(`Dernier fait${v.etape.dernier_fait.date ? ` (${v.etape.dernier_fait.date})` : ''} : ${court(v.etape.dernier_fait.texte, 260)}`);

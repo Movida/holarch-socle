@@ -224,6 +224,9 @@ switch (cmd) {
     } catch (e) { console.error(`holarch contexte : ${e.message}`); noterErreur(accueil(), evenement, e, { famille: 'passation' }); }
     break; }
   case 'projet': {
+    // Une valeur oubliée avalerait l'option suivante (--a-blanc) et créerait pour de vrai : refusée avant toute action.
+    const sansValeur = args.find((a, i) => ['--contexte', '--type', '--description'].includes(a) && (args[i + 1] === undefined || args[i + 1].startsWith('--')));
+    if (sansValeur) { console.error(`holarch projet : ${sansValeur} attend une valeur (holarch --help)`); process.exit(2); }
     // Les options à valeur prennent l'argument suivant ; --type se répète.
     const o = { types: [], positionnels: [] };
     for (let i = 0; i < args.length; i++) {

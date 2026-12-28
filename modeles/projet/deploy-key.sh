@@ -22,9 +22,15 @@ if [[ "$cible" == */* ]] && ! git remote get-url "$cible" >/dev/null 2>&1; then
 else
     depot_brut="$(git remote get-url "$cible")"
 fi
+# Une adresse https peut porter un jeton (« https://<jeton>@github.com/… ») : seul owner/repo en sort. Une forme inconnue
+# est refusée sans être recopiée : le jeton finirait au terminal, et dans le commentaire de la clé publique.
 depot="$(echo "$depot_brut" | sed -E \
     -e 's#^git@github\.com:##' -e 's#^ssh://git@github\.com/##' \
-    -e 's#^https://github\.com/##' -e 's#\.git$##' -e 's#/+$##')"
+    -e 's#^https://([^/]*@)?github\.com/##' -e 's#/+$##' -e 's#\.git$##')"
+if ! [[ "$depot" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    echo "La cible donnée (ou l'adresse de son remote) n'est pas un dépôt GitHub reconnu : owner/repo, ou un remote sur github.com en ssh ou en https." >&2
+    exit 1
+fi
 
 mkdir -p "$SSH_DIR"
 chmod 700 "$SSH_DIR"
@@ -36,8 +42,9 @@ chmod 600 "$cle"
 chmod 644 "$cle.pub"
 
 touch "$SSH_DIR/known_hosts"
-ssh-keyscan -t ed25519 github.com >> "$SSH_DIR/known_hosts" 2>/dev/null
-sort -u -o "$SSH_DIR/known_hosts" "$SSH_DIR/known_hosts"
+# Clé publiée par GitHub, figée ici : la demander au réseau (ssh-keyscan) accepterait celle d'un intercepteur.
+cle_github="github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+sed '/^github\.com ssh-ed25519 /d' "$SSH_DIR/known_hosts" | sort -u -o "$SSH_DIR/known_hosts" - <(echo "$cle_github")
 chmod 644 "$SSH_DIR/known_hosts"
 
 # La clé de déploiement seule, jamais l'agent : VS Code transmet celui de l'hôte au conteneur (SSH_AUTH_SOCK), et la clé
@@ -53,6 +60,6 @@ else
   $(cat "$cle.pub")
 
   Cocher « Allow write access » si ce conteneur doit pousser sur ce dépôt.
-  Puis relancer : .devcontainer/deploy-key.sh $cible
+  Puis relancer : .devcontainer/deploy-key.sh $depot
 EOF
 fi
