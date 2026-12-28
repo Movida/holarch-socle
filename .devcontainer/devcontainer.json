@@ -5,13 +5,6 @@
   "name": "holarch-socle",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:24",
   "remoteUser": "node",
-  "customizations": {
-    "vscode": {
-      "extensions": [
-        "anthropic.claude-code"
-      ]
-    }
-  },
   "postCreateCommand": "sudo apt-get update && sudo apt-get install -y bubblewrap socat && npm install -g @anthropic-ai/claude-code && npm install && npx playwright install --with-deps chromium && bash .devcontainer/deploy-keys.sh origin",
   "forwardPorts": [
     4280
@@ -20,6 +13,18 @@
     "4280": {
       "label": "HOLARCH — interface",
       "onAutoForward": "notify"
+    }
+  },
+  // Socle : VS Code n’écrit pas dans le conteneur son relais vers les identifiants git de l’hôte
+  // (gitCredentialHelperConfigLocation). Il les cache à git, sans les couper : sa prise reste dans /tmp.
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code"
+      ],
+      "settings": {
+        "dev.containers.gitCredentialHelperConfigLocation": "none"
+      }
     }
   },
   // Socle : les dossiers de l’hôte montés ci-dessous, créés s’ils manquent.
@@ -41,9 +46,12 @@
     "CLAUDE_CONFIG_DIR": "/home/node/.claude",
     "CLAUDE_CODE_PROJECT_DIR_NAME": "-workspaces-holarch-socle"
   },
-  // Socle : la connexion Claude du conteneur sert, jamais une clé d’API reçue de l’hôte.
+  // Socle : la connexion Claude du conteneur sert, jamais une clé d’API reçue de l’hôte ; la clé de déploiement aussi,
+  // jamais l’agent SSH de l’hôte que VS Code transmet. SSH_AUTH_SOCK vidée le cache à git et à ssh, sans le couper : sa
+  // prise reste dans /tmp.
   "remoteEnv": {
-    "ANTHROPIC_API_KEY": ""
+    "ANTHROPIC_API_KEY": "",
+    "SSH_AUTH_SOCK": ""
   },
   // Socle : un volume neuf appartient à root ; il est rendu à l’utilisateur avant que l’éditeur se connecte et y écrive
   // (onCreateCommand passe avant updateContentCommand et postCreateCommand).
