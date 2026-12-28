@@ -2,7 +2,8 @@
 type: decision
 title: L'agent SSH de l'hôte hors des conteneurs générés
 description: "VS Code transmet à tout conteneur qu'il ouvre l'agent SSH et les identifiants git de l'hôte. Le socle vide `SSH_AUTH_SOCK` et éteint le relais HTTPS dans les conteneurs générés : git et ssh ne les trouvent plus (essai du 2026-12-28). Ce n'est pas une barrière : un programme qui cherche la prise y arrive encore. Contrat de configuration 0.11.0."
-status: draft
+status: stable
+approved: { by: human:auteur, at: 2026-12-28, ref: "D-2026-12-28-holarch-01, réponse A de la boîte du 2026-12-28 : « Approuver : les deux accès cachés, ta clé reste en place, et on ne fait pas tourner de travail douteux dans un conteneur ouvert par VS Code »" }
 links:
   derives_from: [/arbre/decisions/2026-10-09-partage-et-bac-a-sable.md, /arbre/decisions/2026-10-09-environnement-d-execution.md]
   modifies: [/arbre/conception/contrats/config.md]
@@ -67,7 +68,7 @@ et arrêtent l'usage par mégarde, celui qui a été constaté. **Elles ne sont 
 retrouve la prise, l'essai le montre. Contre lui, seule la voie g vaut. La voie f, recommandée le 2026-12-25 avant
 l'essai, ne l'est plus : elle ne ferme qu'un des deux ponts et casse l'usage normal du poste.
 
-**Décision proposée.**
+**Décision.**
 
 | Point | Choix |
 |---|---|

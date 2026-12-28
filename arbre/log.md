@@ -7,9 +7,9 @@
   `ssh` n'atteignent plus la clé du compte ; la prise nommée à la main l'ouvre encore ; l'identifiant GitHub en HTTPS
   passait aussi, par un second relais. Fait : le socle éteint ce relais dans chaque conteneur généré (réglage
   `dev.containers.gitCredentialHelperConfigLocation: none`, contrat de configuration 0.11.0) ; décision
-  `agent-ssh-hors-des-conteneurs` réécrite avec les relevés, toujours en brouillon. Elle ne recommande plus de retirer la
-  clé de l'agent de l'hôte. **Reste** : l'accord de l'auteur sur la décision, puis le `devcontainer.json` du socle
-  régénéré, dans une PR à part.
+  `agent-ssh-hors-des-conteneurs` réécrite avec les relevés ; elle ne recommande plus de retirer la clé de l'agent de l'hôte.
+  L'auteur l'approuve le jour même (réponse A à D-2026-12-28-holarch-01) : elle passe en `stable`. **Reste** : le
+  `devcontainer.json` du socle régénéré, dans une PR à part.
 
 ## 2026-12-26
 
