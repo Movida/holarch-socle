@@ -1,5 +1,16 @@
 # Journal de l'arbre
 
+## 2026-12-28
+
+* **Identifiants de l'hôte hors des conteneurs générés, essai joué** (session cloud, et une session sur le poste ouverte
+  avec l'accord de l'auteur ; Q41 et Q42 résolues). Constaté sous VS Code : `SSH_AUTH_SOCK` vidée reste vide, `git` et
+  `ssh` n'atteignent plus la clé du compte ; la prise nommée à la main l'ouvre encore ; l'identifiant GitHub en HTTPS
+  passait aussi, par un second relais. Fait : le socle éteint ce relais dans chaque conteneur généré (réglage
+  `dev.containers.gitCredentialHelperConfigLocation: none`, contrat de configuration 0.11.0) ; décision
+  `agent-ssh-hors-des-conteneurs` réécrite avec les relevés, toujours en brouillon. Elle ne recommande plus de retirer la
+  clé de l'agent de l'hôte. **Reste** : l'accord de l'auteur sur la décision, puis le `devcontainer.json` du socle
+  régénéré, dans une PR à part.
+
 ## 2026-12-26
 
 * **Essai de l'agent SSH, étape 3 corrigée** (session cloud, sans le poste ; Q41). La décision en brouillon

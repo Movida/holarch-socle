@@ -3,9 +3,10 @@
 // `conteneur.devcontainer`, clés du format telles quelles (P2), fusionnées comme les autres réglages ; le socle pose
 // ensuite les siennes, qu'aucune couche ne remplace : le nom, la connexion Claude (`connexion_claude`), les
 // transcriptions du projet et les règles du compte en lecture, le volume ssh, les variables de Claude Code, la clé d'API
-// et l'adresse de l'agent SSH vidées (décision agent-ssh-hors-des-conteneurs), la reprise de propriété des volumes, et le
-// gitleaks de l'hôte en lecture pour le crochet de commit (décision garde-sans-passage-muet). Une couche qui en pose une
-// ne se génère pas, et c'est dit. Lecture pure : `holarch projet creer` écrit le texte, l'audit le compare au fichier.
+// et l'adresse de l'agent SSH vidées, le relais de VS Code vers les identifiants git de l'hôte éteint (décision
+// agent-ssh-hors-des-conteneurs), la reprise de propriété des volumes, et le gitleaks de l'hôte en lecture pour le
+// crochet de commit (décision garde-sans-passage-muet). Une couche qui en pose une ne se génère pas, et c'est dit.
+// Lecture pure : `holarch projet creer` écrit le texte, l'audit le compare au fichier.
 import { dossierClaude } from './projets.js';
 
 export const FICHIER = '.devcontainer/devcontainer.json';
@@ -17,7 +18,11 @@ export const OUTILS = { hote: '.local/share/holarch/outils', conteneur: '/opt/ho
 const GPU = new Map([['non', null], ['optionnel', 'optional'], ['requis', true]]);
 const CONNEXIONS = ['volume', 'hote'];
 // Les clés que pose le socle, dans l'ordre du fichier, après celles des couches.
-const SOCLE = ['initializeCommand', 'mounts', 'containerEnv', 'remoteEnv', 'onCreateCommand'];
+const SOCLE = ['customizations', 'initializeCommand', 'mounts', 'containerEnv', 'remoteEnv', 'onCreateCommand'];
+
+// Le réglage de VS Code qui l'empêche d'écrire dans le conteneur son relais vers les identifiants git de l'hôte
+// (décision agent-ssh-hors-des-conteneurs, essai du 2026-12-28).
+const RELAIS_GIT = 'dev.containers.gitCredentialHelperConfigLocation';
 
 const objet = (x) => Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 /** Le dossier personnel de l'utilisateur du conteneur (`remoteUser`) : les montages du socle et la clé de déploiement. */
@@ -29,6 +34,7 @@ const cible = (m) => (objet(m) ? m.target : String(m).match(/(?:^|,)\s*(?:target
 
 // Commentaires fixes sur les parts du socle, au-dessus de leur clé.
 const COMMENTAIRES = {
+  customizations: 'Socle : VS Code n’écrit pas dans le conteneur son relais vers les identifiants git de l’hôte (gitCredentialHelperConfigLocation). Il les cache à git, sans les couper : sa prise reste dans /tmp.',
   initializeCommand: 'Socle : les dossiers de l’hôte montés ci-dessous, créés s’ils manquent.',
   volume: {
     mounts: 'Socle : Claude Code dans un volume propre au conteneur, jamais le ~/.claude de l’hôte (identifiants de tous les projets, crochets que l’hôte exécute) ; la connexion s’y fait une fois. De l’hôte, seulement : les transcriptions et la mémoire de ce projet (HOLARCH les lit), les règles du compte et le gitleaks de la garde de commit, en lecture. La clé de déploiement dans un volume propre au projet.',
@@ -71,6 +77,9 @@ export function genererConteneur({ nom, config = {} }) {
   for (const k of ['containerEnv', 'remoteEnv', 'onCreateCommand']) {
     if (d[k] !== undefined && !objet(d[k])) return { erreur: `conteneur.devcontainer.${k} : un objet attendu${k === 'onCreateCommand' ? ' (commandes nommées : le socle y pose la sienne)' : ''}` };
   }
+  for (const [ou, x] of [['', d.customizations], ['.vscode', d.customizations?.vscode], ['.vscode.settings', d.customizations?.vscode?.settings]]) {
+    if (x !== undefined && !objet(x)) return { erreur: `conteneur.devcontainer.customizations${ou} : un objet attendu` };
+  }
   if (d.mounts !== undefined && !Array.isArray(d.mounts)) return { erreur: 'conteneur.devcontainer.mounts : une liste attendue' };
 
   // Les volumes gardent la casse du nom : deux projets qui ne diffèrent que par elle ne partagent ni connexion ni clé
@@ -85,6 +94,7 @@ export function genererConteneur({ nom, config = {} }) {
   const proprietaire = u === 'root' ? [] : connexion === 'volume' ? [`${maison}/.claude`, `${maison}/.claude/projects`, `${maison}/.ssh`] : [`${maison}/.ssh`];
   const socle = {
     name: nom,
+    customizations: { ...d.customizations, vscode: { ...d.customizations?.vscode, settings: { ...d.customizations?.vscode?.settings, [RELAIS_GIT]: 'none' } } },
     initializeCommand: `mkdir -p ${connexion === 'volume' ? `\${localEnv:HOME}/.claude/projects/${dossier} \${localEnv:HOME}/.claude/rules ` : ''}\${localEnv:HOME}/${OUTILS.hote}`,
     mounts: montages,
     containerEnv: { CLAUDE_CONFIG_DIR: `${maison}/.claude`, CLAUDE_CODE_PROJECT_DIR_NAME: dossier },
@@ -96,6 +106,7 @@ export function genererConteneur({ nom, config = {} }) {
   // d'environnement le sont dans les deux sections : `remoteEnv` l'emporte sur `containerEnv` pour les sessions.
   const variables = [...Object.keys(socle.containerEnv), ...Object.keys(socle.remoteEnv)];
   const poses = [...['name', 'initializeCommand'].filter((k) => d[k] !== undefined),
+    ...(Object.hasOwn(d.customizations?.vscode?.settings || {}, RELAIS_GIT) ? [`customizations.vscode.settings.${RELAIS_GIT}`] : []),
     ...['containerEnv', 'remoteEnv'].flatMap((k) => variables.filter((x) => Object.hasOwn(d[k] || {}, x)).map((x) => `${k}.${x}`)),
     ...Object.keys(socle.onCreateCommand || {}).filter((x) => Object.hasOwn(d.onCreateCommand || {}, x)).map((x) => `onCreateCommand.${x}`),
     ...(d.mounts || []).map(cible).filter((t) => socle.mounts.some((m) => cible(m) === t)).map((t) => `mounts (cible ${t})`)];
